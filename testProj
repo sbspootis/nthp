@@ -1,0 +1,36 @@
+testProj
+script/
+800 800
+SCENE mainScene
+800 800
+resource/genericPalette.pal
+TEXTURE oil resource/oil.cst
+TEXTURE target resource/target.st
+TEXTURE hudSheet resource/hudSheet.cst
+FRAMESET oilFrame oil
+0 0 883 589
+END
+FRAMESET targetFrame target
+0 0 50 50
+END
+FRAMESET HudFrames hudSheet
+0 0 2245 172
+END
+ENT_SCHEMA oilObject oilFrame oilObject_group 400 400 400 400 0 0
+ENT_SCHEMA targetObject targetFrame targetObject_group 40 40 40 40 0 0
+ENT_SCHEMA hudObject HudFrames hudObject_group 800 800 800 800 0 0
+ENT newoilObject0 oilObject oilObject_group 24.2399 36.6668 0
+ENT newoilObject1 oilObject oilObject_group 434.842 43.0382 0
+ENT newhudObject2 hudObject hudObject_group 0 0 0
+ENT newtargetObject3 targetObject targetObject_group 64.7375 633.453 0
+ENT newtargetObject4 targetObject targetObject_group 113.11 637.7 0
+ENT newtargetObject5 targetObject targetObject_group 176.669 641.948 0
+ENT newtargetObject6 targetObject targetObject_group 240.79 634.514 0
+ENT newtargetObject7 targetObject targetObject_group 303.787 635.576 0
+ENT newtargetObject8 targetObject targetObject_group 374.095 636.638 0
+ENT newtargetObject9 targetObject targetObject_group 440.466 628.143 0
+ENT newtargetObject10 targetObject targetObject_group 533.836 620.71 0
+ENT newtargetObject11 targetObject targetObject_group 599.082 618.586 0
+ENT newtargetObject12 targetObject targetObject_group 666.016 620.71 0
+ENT newtargetObject13 targetObject targetObject_group 739.7 616.462 0
+SCENE_END

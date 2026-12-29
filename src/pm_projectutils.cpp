@@ -11,7 +11,7 @@ int Scene::importNewTexture(std::string filename, std::string nameInternal) {
                 return 1;
         }
 
-        textureList.back().identifier.constName = "#" + nameInternal;
+        textureList.back().identifier.constName = nameInternal;
         textureList.back().identifier.value = std::to_string(textureList.size() - 1);
         textureList.back().singleTextureFrame.texture = textureList.back().texture.getTextureData().texture;
         textureList.back().singleTextureFrame.src = { 0, 0, (int)textureList.back().texture.getTextureData().getMetaData().x, (int)textureList.back().texture.getTextureData().getMetaData().y };
@@ -66,6 +66,7 @@ unsigned int Scene::createSchematic(std::string name) {
         schematicList.back().hitboxSize = nthp::vectf64(0,0);
         schematicList.back().hitboxOffset = nthp::vectf64(0,0);
         schematicList.back().framesetIndex = -1;
+        schematicList.back().groupName = name + "_group";
 
         return schematicList.size() - 1;
 }
@@ -84,6 +85,12 @@ void Scene::constructSchematicFrameset(unsigned int schematicID) {
                 schematic.constructedFrameset.push_back(nthp::texture::Frame(textureList[frameset.textureID].texture.getTextureData().getTexture(), frameset.frameSet[i]));
         }
 
+}
+
+void Scene::constructAllSchematicFramesets() {
+        for(size_t i = 0; i < schematicList.size(); ++i) {
+                constructSchematicFrameset(i);
+        }
 }
 
 
@@ -107,6 +114,8 @@ void Scene::addEntity(unsigned int schematicID, nthp::worldPosition position) {
         entityList.back().targetSchema = schematicID;
         entityList.back().identifier.constName = std::string("new") + schema.name + std::to_string(entityList.size() - 1);
         entityList.back().identifier.value = std::to_string(entityList.size() - 1);
+        entityList.back().groupName = schema.groupName;
+        
         entityList.back().layer = 0;
 
         if(schema.framesetIndex >= 0 && schema.framesetIndex < frameSetList.size())
@@ -208,60 +217,256 @@ void Project::writeProjectFile(const char* filename) {
 
         file << projectName << std::endl;
         file << sourceDirectory << std::endl;
-        file << defaultVirtualRes.x << std::endl;
-        file << defaultVirtualRes.y << std::endl;
+        file << defaultVirtualRes.x << " " << defaultVirtualRes.y << std::endl;
 
-        // Scene-specific Values.
-        for(size_t scene_i = 0; scene_i < sceneList.size(); ++scene_i) {
-                // Output (in plain text) the data structures in hierarchical order.
-                // textures->framesets->schematics->entities.
-                // The project import function will read everything in order.
-                file << sceneList[scene_i].name << std::endl;
-                file << sceneList[scene_i].xVirtualRes << std::endl;
-                file << sceneList[scene_i].yVirtualRes << std::endl;
+        for(size_t sceneIter = 0; sceneIter < sceneList.size(); ++sceneIter) {
+                auto& scene = sceneList[sceneIter];
+                file << "SCENE " << scene.name << std::endl;
+                file << scene.xVirtualRes << " " << scene.yVirtualRes << std::endl;
+                file << scene.paletteFile << std::endl;
 
-                file << "EDITOR_TEXTURES" << std::endl;
-                for(size_t texture_i = 0; texture_i < sceneList[scene_i].textureList.size(); ++texture_i) {
-                        const auto& t_list = sceneList[scene_i].textureList[texture_i];
-                        file << t_list.identifier.constName << std::endl;
-                        file << t_list.filePath << std::endl;
+                // Write Texture List.
+                for(size_t textureIter = 0; textureIter < scene.textureList.size(); ++textureIter) {
+                        file << "TEXTURE " << scene.textureList[textureIter].identifier.constName <<  " " << scene.textureList[textureIter].filePath << std::endl;
                 }
 
-                file << "EDITOR_FRAMESETS" << std::endl;
-                for(size_t frameset_i = 0; frameset_i < sceneList[scene_i].frameSetList.size(); ++frameset_i) {
-                        const auto& f_list = sceneList[scene_i].frameSetList[frameset_i];
-
-                        file << f_list.identifier.constName << std::endl;
-                        file << f_list.textureID << std::endl;
-                        file << f_list.frameSet.size() << std::endl;
-
-                        for(size_t i = 0; i < f_list.frameSet.size(); ++i) {
-                                file << f_list.frameSet[i].x << ' ' << f_list.frameSet[i].y << ' ' << f_list.frameSet[i].w << ' ' << f_list.frameSet[i].h << std::endl;
+                // Write frameset list.
+                for(size_t framesetIter = 0; framesetIter < scene.frameSetList.size(); ++framesetIter) {
+                        file << "FRAMESET " << scene.frameSetList[framesetIter].identifier.constName << " " << scene.textureList[scene.frameSetList[framesetIter].textureID].identifier.constName << std::endl;
+                        for(int i = 0; i < scene.frameSetList[framesetIter].frameSet.size(); ++i) {
+                                file << scene.frameSetList[framesetIter].frameSet[i].x << " " << scene.frameSetList[framesetIter].frameSet[i].y << " " << scene.frameSetList[framesetIter].frameSet[i].w << " " << scene.frameSetList[framesetIter].frameSet[i].h << std::endl;
                         }
+                        file << "END" << std::endl;
                 }
 
-                file << "EDITOR_SCHEMATICS" << std::endl;
-                for(size_t schematic_i = 0; schematic_i < sceneList[scene_i].schematicList.size(); ++schematic_i) {
-                        const auto& s_list = sceneList[scene_i].schematicList[schematic_i];
-
-                        file << s_list.name << std::endl;
-                        file << s_list.framesetIndex << std::endl;
-
-                        file << s_list.renderSize.x << ' ' << s_list.renderSize.y << std::endl;
-                        file << s_list.hitboxSize.x << ' ' << s_list.hitboxSize.y << std::endl;
-                        file << s_list.hitboxOffset.x << ' ' << s_list.hitboxOffset.y << std::endl;
-                        
+                for(size_t schemaIter = 0; schemaIter < scene.schematicList.size(); ++schemaIter) {
+                        file << "ENT_SCHEMA " << scene.schematicList[schemaIter].name <<  " " << scene.frameSetList[scene.schematicList[schemaIter].framesetIndex].identifier.constName << " " << scene.schematicList[schemaIter].groupName
+                        << " " << scene.schematicList[schemaIter].renderSize.x << " " << scene.schematicList[schemaIter].renderSize.y
+                        << " " << scene.schematicList[schemaIter].hitboxSize.x << " " << scene.schematicList[schemaIter].hitboxSize.y
+                        << " " << scene.schematicList[schemaIter].hitboxOffset.x << " " << scene.schematicList[schemaIter].hitboxOffset.y
+                        << std::endl;
                 }
 
-                file << "EDITOR_ENTITIES" << std::endl;
-                for(size_t entity_i = 0; entity_i < sceneList[scene_i].entityList.size(); ++entity_i) {
-                        auto& e_list = sceneList[scene_i].entityList[entity_i];
-
-                        file << e_list.identifier.constName << std::endl;
-                        file << e_list.targetSchema << std::endl;
-                        file << e_list.layer << std::endl;
-                        file << nthp::fixedToDouble(e_list.entity.getPosition().x) << ' ' << nthp::fixedToDouble(e_list.entity.getPosition().y) << std::endl;
+                for(size_t entIter = 0; entIter < scene.entityList.size(); ++entIter) {
+                        file << "ENT " << scene.entityList[entIter].identifier.constName << " " << scene.schematicList[scene.entityList[entIter].targetSchema].name << " " << scene.entityList[entIter].groupName << " " << nthp::fixedToDouble(scene.entityList[entIter].entity.getPosition().x) << " " << nthp::fixedToDouble(scene.entityList[entIter].entity.getPosition().y) << " " << scene.entityList[entIter].layer << std::endl;
                 }
+
+                file << "SCENE_END" << std::endl;
         }
 
+}
+
+
+
+
+int Project::importProjectFile(const char* filename) {
+
+        std::fstream file(filename, std::ios::in);
+        std::string fileRead;   // classic.
+
+        std::string nameRead;
+
+        if(file.fail()) {
+                PRINT_DEBUG_ERROR("Unable to open project file [%s]; File inaccessible.\n", filename);
+                return 1;
+        }
+
+        // Import Project parameters.
+
+        file >> projectName;
+        file >> sourceDirectory;
+        file >> defaultVirtualRes.x;
+        file >> defaultVirtualRes.y;
+
+
+        bool activeScene = false;
+
+        // Frankly shocking.
+        bool killTheLoop = false;
+        while(!killTheLoop) {
+
+                do {
+                        file >> fileRead;
+                        
+                        if(fileRead == "SCENE") {
+                                file >> fileRead;
+                                addNewScene();
+                                sceneList.back().name = fileRead;
+
+                                activeScene = true;
+                                file >> sceneList.back().xVirtualRes;
+                                file >> sceneList.back().yVirtualRes;
+                                file >> sceneList.back().paletteFile;
+                                nthp::script::activePalette.importPaletteFromFile(sceneList.back().paletteFile.c_str());
+                                
+                                break;
+                        }
+
+                        if(activeScene) {
+                                if(fileRead == "TEXTURE") {
+                                        file >> nameRead;
+                                        file >> fileRead;
+
+                                        if(sceneList.back().importNewTexture(fileRead, nameRead)) { return 1; }
+                                        else { PRINT_DEBUG("Imported texture [%s].\n", nameRead.c_str()); }
+
+                                        break;
+                                }
+
+                                if(fileRead == "FRAMESET") {
+                                        file >> nameRead;
+                                        file >> fileRead;
+                                        bool matchedTexture = false;
+                                        sceneList.back().addNewFrameset();
+                                        sceneList.back().frameSetList.back().identifier.constName = nameRead;
+
+                                        
+                                        for(size_t i = 0; i < sceneList.back().textureList.size(); ++i) {
+                                                if(fileRead == sceneList.back().textureList[i].identifier.constName) {
+                                                        
+                                                        sceneList.back().frameSetList.back().searchTextureName = fileRead;
+                                                        sceneList.back().frameSetList.back().textureID = i;
+                                                        matchedTexture = true;
+                                                        break;
+                                                }
+                                        }
+
+                                        if(!matchedTexture) {
+                                                sceneList.back().frameSetList.back().textureID = -1;
+                                        }
+
+                                        file >> fileRead;
+                                        
+                                        while(fileRead != "END") {
+                                                try {
+                                                        
+                                                        sceneList.back().frameSetList.back().frameSet.back().x = std::stoi(fileRead);
+                                                        file >> fileRead;
+                                                        sceneList.back().frameSetList.back().frameSet.back().y = std::stoi(fileRead);
+                                                        file >> fileRead;
+                                                        sceneList.back().frameSetList.back().frameSet.back().w = std::stoi(fileRead);
+                                                        file >> fileRead;
+                                                        sceneList.back().frameSetList.back().frameSet.back().h = std::stoi(fileRead);
+                                                        file >> fileRead;
+                                                        sceneList.back().frameSetList.back().frameSet.push_back({0,0,0,0}); // Push back at the end because addNewFrameset() adds an empty frame.
+                                                }
+                                                catch(std::invalid_argument) {
+                                                        PRINT_DEBUG_ERROR("Unable to import frameset; Invalid non-positional frame data.\n");
+                                                        return 1;
+                                                }
+                                        }
+                                        break;
+                                }
+
+                                if(fileRead == "ENT_SCHEMA") {
+                                        file >> nameRead;
+                                        file >> fileRead;
+
+
+                                        sceneList.back().createSchematic(nameRead);
+                                        bool validFramesetAssigned = false;
+                                        for(size_t i = 0; i < sceneList.back().frameSetList.size(); ++i) {
+                                                if(fileRead == sceneList.back().frameSetList[i].identifier.constName) {
+                                                        sceneList.back().schematicList.back().searchFramesetName = fileRead;
+                                                        sceneList.back().schematicList.back().framesetIndex = i;
+                                                        validFramesetAssigned = true;
+
+                                                        break;
+                                                }
+                                        }
+                                        if(!validFramesetAssigned) {
+                                                sceneList.back().schematicList.back().framesetIndex = -1;
+                                        }
+                                        file >> sceneList.back().schematicList.back().groupName;
+                                        file >> sceneList.back().schematicList.back().renderSize.x;
+                                        file >> sceneList.back().schematicList.back().renderSize.y;
+                                        file >> sceneList.back().schematicList.back().hitboxSize.x;
+                                        file >> sceneList.back().schematicList.back().hitboxSize.y;
+                                        file >> sceneList.back().schematicList.back().hitboxOffset.x;
+                                        file >> sceneList.back().schematicList.back().hitboxOffset.y;
+
+
+                                        break;
+                                }
+
+                                if(fileRead == "ENT") {
+                                        file >> nameRead;
+                                        file >> fileRead;
+                                        bool matchedSchema = false;
+                                        for(size_t i = 0; i < sceneList.back().schematicList.size(); ++i) {
+                                                if(fileRead == sceneList.back().schematicList[i].name) {
+                                                        sceneList.back().addEntity(i, nthp::worldPosition(0,0));
+                                                        sceneList.back().entityList.back().identifier.constName = nameRead;
+                                                        sceneList.back().entityList.back().targetSchema = i;
+                                                        file >> sceneList.back().entityList.back().groupName;
+                                                        
+
+                                                        file >> fileRead;       // reuse variables yes
+                                                        file >> nameRead;
+                                                        try {
+                                                                sceneList.back().entityList.back().entity.setPosition(nthp::worldPosition(nthp::doubleToFixed(std::stof(fileRead)), nthp::doubleToFixed(std::stof(nameRead))));
+                                                                
+                                                                file >> fileRead;
+                                                                sceneList.back().entityList.back().layer = std::stoi(fileRead);
+                                                        
+                                                        }
+                                                        catch(std::invalid_argument) {
+                                                                PRINT_DEBUG_WARNING("Invalid positional data entered in entity configuration. Setting default position (0,0).\n");
+                                                                sceneList.back().entityList.back().entity.setPosition(nthp::worldPosition(0,0));
+                                                        }
+
+                                                        
+
+                                                        matchedSchema = true;
+                                                        break;
+                                                }
+                                        }
+
+                                        if(!matchedSchema) {
+                                                PRINT_DEBUG_ERROR("Unable to configure entity; [%s] not a valid schematic.\n", fileRead.c_str());
+                                                return 1;
+                                        }
+
+
+                                        break;
+                                }
+
+                                if(fileRead == "SCENE_END") {
+                                        // Once all the raws are imported, construct the compiled stuff.
+                                        sceneList.back().regenAllTextures();
+                                        sceneList.back().constructAllSchematicFramesets();
+                                        sceneList.back().updateAllEntitySchematicData();
+
+                                        activeScene = false;
+
+
+                                        break;
+                                }
+
+
+
+
+                        } // if (activeScene)
+
+                        if(file.eof() || fileRead == "PROJECT_END") { killTheLoop = true; break; }
+
+
+                        // Default
+                        PRINT_DEBUG_ERROR("Unable to load project file [%s]; Unexpected symbol [%s].\n", filename, fileRead.c_str());
+                        return 1;
+
+                } while(false);
+
+
+        } // while(!killTheLoop)
+
+
+        allowModification = true;
+        currentScene = 0;
+        nthp::script::activePalette.importPaletteFromFile(sceneList[0].paletteFile.c_str());
+
+        PRINT_DEBUG("Successfully imported project file [%s].\n", filename);
+
+        file.close();
+        return 0;
 }

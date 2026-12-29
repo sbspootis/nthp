@@ -204,6 +204,7 @@ int nthp::pm::editor::editorRuntime() {
 
         int x,y;
         nthp::vectGeneric absoluteZeroPosition;
+        nthp::vectGeneric bottomLeftViewport;
 
         nthp::vectFixed cameraSpeed(nthp::intToFixed(1), nthp::intToFixed(1));
 
@@ -282,6 +283,8 @@ int nthp::pm::editor::editorRuntime() {
                                         }
                                         if (ImGui::MenuItem("Open Project")) { 
                                                 // Open Project code.
+                                                win_openProjectConfig = true;
+                                                inputString_1[0] = '\000';
                                         }
                                         if(ImGui::MenuItem("Save As")) {
                                                 win_saveAs = true;
@@ -394,6 +397,7 @@ int nthp::pm::editor::editorRuntime() {
                                         if(ImGui::Button("Confirm")) {
                                                 currentProject.activeScene().regenAllTextures();
                                                 popup_confirmRegen = false;
+                                                currentProject.activeScene().constructAllSchematicFramesets();
                                         }
                                         ImGui::SameLine();
                                         if(ImGui::Button("Cancel")) {
@@ -462,6 +466,7 @@ int nthp::pm::editor::editorRuntime() {
                                 if(ImGui::Button("Import")) {
                                         nthp::script::activePalette.importPaletteFromFile(inputString_1);
                                         win_setActivePalette = false;
+                                        currentProject.activeScene().paletteFile = inputString_1;
                                 }
 
                                 ImGui::End();
@@ -483,10 +488,45 @@ int nthp::pm::editor::editorRuntime() {
                                 ImGui::End();
                                 break;
                         }
+                        if(win_openProjectConfig) {
+                                if(ImGui::Begin("Open Project", &win_openProjectConfig)) {
+                                        
 
+                                        ImGui::Text("Open Project file:");
+                                        ImGui::InputText("##filename", inputString_1, 50);
 
-                
-                
+                                        ImGui::Separator();
+                                        do {
+                                                if(ImGui::Button("Load")) {
+                                                        if(currentProject.importProjectFile(inputString_1)) {
+                                                                PRINT_DEBUG_ERROR("Failed to import project [%s].\n", inputString_1);
+                                                                win_openProjectConfig = false;
+                                                                currentProject.clean();
+                                                                break;
+                                                        }
+                                                        win_sceneControl = true;
+                                                        win_openProjectConfig = false;
+                                                        cursorMode = cursormode::SELECT;
+                                                        currentProject.activeScene().xVirtualRes = currentProject.defaultVirtualRes.x;
+                                                        currentProject.activeScene().yVirtualRes = currentProject.defaultVirtualRes.y;
+
+                                                        nthp::core.p_coreDisplay.tunitResolution_x = nthp::doubleToFixed(currentProject.activeScene().xVirtualRes);
+                                                        nthp::core.p_coreDisplay.tunitResolution_y = nthp::doubleToFixed(currentProject.activeScene().yVirtualRes);
+                                                        
+
+                                                        nthp::core.p_coreDisplay.updateScaleFactor();
+                                                        zoomScale = nthp::vectFixed(nthp::f_fixedProduct(nthp::core.p_coreDisplay.tunitResolution_x, nthp::doubleToFixed(0.05)), nthp::f_fixedProduct(nthp::core.p_coreDisplay.tunitResolution_y, nthp::doubleToFixed(0.05)));
+                                                }
+                                                ImGui::SameLine();
+                                                if(ImGui::Button("Cancel")) {
+                                                        win_openProjectConfig = false;
+                                                }
+                                        } while(0);
+
+                                }
+                                ImGui::End();
+                                break;
+                        }
 
                         } while(0);
 
@@ -664,6 +704,7 @@ int nthp::pm::editor::editorRuntime() {
                                 ImGui::End();
 
                         }
+                        
 
                         if(win_framesetList) {
                                 if(ImGui::Begin("Frameset List", &win_framesetList)) {
@@ -735,6 +776,10 @@ int nthp::pm::editor::editorRuntime() {
                                                 }
                                                 if(!matchedFrameset) { targetSchema.framesetIndex = -1; }
                                         }
+                                        ImGui::Text("Group Name:");
+                                        ImGui::SameLine();
+                                        ImGui::InputText("##schemagroup", &targetSchema.groupName);
+                                        ImGui::Separator();
                                         ImGui::Text("Virtual Render Size (x,y):");
                                         ImGui::SameLine();
                                         ImGui::SetNextItemWidth(150);
@@ -886,7 +931,10 @@ int nthp::pm::editor::editorRuntime() {
                                                 ImGui::Text("Name:");
                                                 ImGui::SameLine();
                                                 ImGui::InputText("##label", &selectedEntity.identifier.constName);
-
+                                                ImGui::Text("Group:");
+                                                ImGui::SameLine();
+                                                ImGui::InputText("##entitygroup", &selectedEntity.groupName);
+                                                ImGui::Separator();
                                                 ImGui::Text("Position (x,y):");
                                                 ImGui::SameLine();
                                                 ImGui::SetNextItemWidth(150);
@@ -908,6 +956,7 @@ int nthp::pm::editor::editorRuntime() {
                                 ImGui::End();
                         }
 
+                        
 
 
                         if(currentProject.allowModification) {
@@ -1041,7 +1090,7 @@ int nthp::pm::editor::editorRuntime() {
                                 
                         }
                         absoluteZeroPosition = nthp::generatePixelPosition(nthp::worldPosition(nthp::core.p_coreDisplay.cameraWorldPosition.x, nthp::core.p_coreDisplay.cameraWorldPosition.y), &nthp::core.p_coreDisplay);
-                        
+                        if(currentProject.allowModification) bottomLeftViewport = nthp::generatePixelPosition(nthp::worldPosition(nthp::doubleToFixed(currentProject.activeScene().xVirtualRes) + nthp::core.p_coreDisplay.cameraWorldPosition.x, nthp::doubleToFixed(currentProject.activeScene().yVirtualRes) + nthp::core.p_coreDisplay.cameraWorldPosition.y), &nthp::core.p_coreDisplay);
 
 
 
@@ -1057,13 +1106,25 @@ int nthp::pm::editor::editorRuntime() {
                                                 auto renderPacket = currentProject.activeScene().entityList[currentProject.activeScene().selectedEntity].entity.getUpdateRenderPacket(&nthp::core.p_coreDisplay);
                                                 renderPacket.dstRect.x -= absoluteZeroPosition.x;
                                                 renderPacket.dstRect.y -= absoluteZeroPosition.y;
-                                                SDL_SetRenderDrawColor(nthp::core.getRenderer(), 17, 255, 0, 150);
+                                                SDL_SetRenderDrawColor(nthp::core.getRenderer(), 17, 255, 0, 150);      // bright green
                                                 SDL_RenderDrawRect(nthp::core.getRenderer(), &renderPacket.dstRect);
                                                 SDL_SetRenderDrawColor(nthp::core.getRenderer(), DEFAULT_RENDER_COLOR);
                                                 nthp::core.render(currentProject.activeScene().entityList[i].entity.getUpdateRenderPacket(&nthp::core.p_coreDisplay));
                                         }
                                         else  { nthp::core.render(currentProject.activeScene().entityList[i].entity.getUpdateRenderPacket(&nthp::core.p_coreDisplay)); }
                                 }
+
+                                // Draw indicator of virtual window location
+                                SDL_Rect viewingPlane;
+                                viewingPlane.x = -absoluteZeroPosition.x;
+                                viewingPlane.y = -absoluteZeroPosition.y;
+                                viewingPlane.w = -absoluteZeroPosition.x + bottomLeftViewport.x;
+                                viewingPlane.h = -absoluteZeroPosition.y + bottomLeftViewport.y;
+
+                                SDL_SetRenderDrawColor(nthp::core.getRenderer(), 32, 0, 194, 150); // Ugly ass blue
+                                SDL_RenderDrawRect(nthp::core.getRenderer(), &viewingPlane);
+                                SDL_SetRenderDrawColor(nthp::core.getRenderer(), DEFAULT_RENDER_COLOR);
+
                         }
 
                         SDL_SetRenderDrawColor(nthp::core.getRenderer(), 0, 0, 0, 255);
@@ -1088,7 +1149,7 @@ int nthp::pm::editor::editorRuntime() {
                         }
                 }
                 
-                
+                currentProject.clean();
                 nthp::core.cleanup();
                 break;
         }

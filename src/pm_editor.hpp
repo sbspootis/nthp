@@ -13,6 +13,7 @@ namespace nthp {
                                 nthp::script::CompilerInstance::CONST_DEF identifier;           // the identifier is the internal name.
                                 int layer;
                                 unsigned int targetSchema;
+                                std::string groupName;                                          // By default imported from schema, but can be changed for unique entites.
                         };
 
                         struct textureObject {
@@ -35,6 +36,7 @@ namespace nthp {
                                 int framesetIndex;
                                 std::string searchFramesetName;
                                 std::vector<nthp::texture::Frame> constructedFrameset;          // Loaded from frameset, DNI
+                                std::string groupName;
 
                                 nthp::vectf64 renderSize;
                                 nthp::vectf64 hitboxSize;
@@ -61,12 +63,12 @@ namespace nthp {
                                 void deleteEntity(unsigned int ID);
 
                                 void constructSchematicFrameset(unsigned int schematicID);
-
-                                void writeSceneToProjectFile(std::fstream& outputFile);
+                                void constructAllSchematicFramesets();
 
 
 
                                 std::string name;
+                                std::string paletteFile;
 
                                 std::vector<entityObject> entityList;
                                 std::vector<textureObject> textureList;
@@ -87,6 +89,15 @@ namespace nthp {
                                 Scene& activeScene() { return sceneList[currentScene]; }
                                 
                                 void writeProjectFile(const char* filename);
+                                int importProjectFile(const char* filename);
+
+                                void clean() {
+                                        sceneList.clear();
+                                        projectName = "";
+                                        sourceDirectory = "";
+                                        allowModification = false;
+                                        saveLocation = "";
+                                }
                                 
                                 
                                 
@@ -100,7 +111,6 @@ namespace nthp {
 
                                 std::vector<Scene> sceneList;
                                 int currentScene = 0;
-                                
                         };
 
                 }
